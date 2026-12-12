@@ -6,6 +6,7 @@ import Sidebar from "@/components/sidebar";
 import Header from "@/components/header";
 import { MessageCircle, Plus, ChevronRight, Clock, CheckCircle } from "lucide-react";
 import MessageModal from "@/components/messageModal";
+import { useSupportContact, whatsappLink, WhatsAppIcon } from "@/components/whatsAppButton";
 
 export default function SupportPage() {
     const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -13,6 +14,7 @@ export default function SupportPage() {
     const [complaints, setComplaints] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [showNewTicket, setShowNewTicket] = useState(false);
+    const contact = useSupportContact();
 
     // New Ticket Form
     const [subject, setSubject] = useState("");
@@ -139,6 +141,20 @@ export default function SupportPage() {
                             New Ticket
                         </button>
                     </div>
+
+                    {contact?.whatsapp && (
+                        <a href={whatsappLink(contact)} target="_blank" rel="noopener noreferrer"
+                            className="flex items-center gap-4 rounded-xl border border-green-200 bg-green-50 p-5 mb-8 hover:bg-green-100 transition-colors">
+                            <span className="w-12 h-12 rounded-full bg-[#25D366] text-white flex items-center justify-center flex-shrink-0">
+                                <WhatsAppIcon className="w-7 h-7" />
+                            </span>
+                            <span className="min-w-0">
+                                <span className="block font-semibold text-gray-900">Chat with us on WhatsApp</span>
+                                <span className="block text-lg font-bold text-green-700 tracking-wide">{contact.display}</span>
+                                <span className="block text-xs text-gray-500">Tap to open WhatsApp. For urgent issues, this is the fastest way to reach us.</span>
+                            </span>
+                        </a>
+                    )}
 
                     {showNewTicket && (
                         <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 mb-8 animate-in fade-in slide-in-from-top-4">

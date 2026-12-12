@@ -4,6 +4,7 @@ import { API_BASE_URL } from "@/config";
 import { useState, useEffect } from "react";
 import { Search, Filter, MessageSquare, CheckCircle, Clock, XCircle, ChevronRight, ChevronLeft } from "lucide-react";
 import MessageModal from "@/components/messageModal";
+import SupportContactSettings from "@/components/supportContactSettings";
 
 export default function AdminComplaintsPage() {
     const [complaints, setComplaints] = useState<any[]>([]);
@@ -118,6 +119,8 @@ export default function AdminComplaintsPage() {
                 message={modalConfig.message}
                 type={modalConfig.type}
             />
+
+            <SupportContactSettings />
 
             <div className="flex justify-between items-center">
                 <div>
