@@ -3,6 +3,7 @@
 import { API_BASE_URL } from "@/config";
 import { useEffect, useState } from "react";
 import { Plus, Edit, Trash2, X, Check } from "lucide-react";
+import PlanSync from "@/components/planSync";
 
 export default function AdminPricingPage() {
     const [prices, setPrices] = useState<any[]>([]);
@@ -150,6 +151,8 @@ export default function AdminPricingPage() {
                     Add Plan
                 </button>
             </div>
+
+            <PlanSync onApplied={fetchPrices} />
 
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
                 <div className="overflow-x-auto">

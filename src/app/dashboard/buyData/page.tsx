@@ -26,6 +26,8 @@ type PlanTypeKey = "sme" | "gifting" | "corporate";
 
 type DataPlan = {
   id: string;
+  network?: string;   // "mtn" | "airtel" | "glo" | "9mobile" (from the API)
+  planType?: string;  // "sme" | "gifting" | "corporate" (from the API)
   label: string;
   amount: number;
   size: string;
@@ -104,16 +106,17 @@ export default function BuyDataPage() {
     // Our network keys are "mtn", "airtel", "glo", "9mobile"
     // Our plan types are "sme", "gifting", "corporate"
 
+    // Use the plan's own network and type from the API. Older plans may lack them, so fall back to their ID
+    // (the original IDs look like "mtn-sme-data-3-xxxxxx").
+    const typeOf = (p: DataPlan): PlanTypeKey => {
+      const t = (p.planType || p.id).toLowerCase();
+      if (t.includes("corp") || t.includes("coop")) return "corporate";
+      if (t.includes("sme")) return "sme";
+      return "gifting";
+    };
     return fetchedPlans.filter(p => {
-      // Check network
-      if (!p.id.toLowerCase().startsWith(network.toLowerCase())) return false;
-
-      // Check plan type
-      if (planType === "sme" && p.id.toLowerCase().includes("sme")) return true;
-      if (planType === "gifting" && (p.id.toLowerCase().includes("gift") || !p.id.toLowerCase().includes("sme"))) return true; // Falback to gifting if not sme or corporate
-      if (planType === "corporate" && p.id.toLowerCase().includes("corp")) return true;
-
-      return false;
+      const net = p.network || p.id.toLowerCase().split(/[-_]/)[0];
+      return net === network.toLowerCase() && typeOf(p) === planType;
     });
   }, [fetchedPlans, network, planType]);
 
@@ -136,6 +139,8 @@ export default function BuyDataPage() {
             id: item.id,
             label: item.name,
             amount: item.amount,
+            network: (item.network || "").toLowerCase(),
+            planType: (item.plan_type || "").toLowerCase(),
             size: item.size || item.name,
             validity: item.validity || "30 Days",
             popular: false
