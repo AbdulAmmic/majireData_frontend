@@ -10,7 +10,7 @@ type Row = {
 };
 type Preview = {
     provider_plans: number; active_now: number; skipped_networks: Record<string, number>;
-    changed: Row[]; new: Row[]; gone: Row[]; back: Row[]; selling_below_cost: number; looks_safe: boolean;
+    changed: Row[]; new: Row[]; gone: Row[]; back: Row[]; legacy: Row[]; selling_below_cost: number; looks_safe: boolean;
 };
 
 const naira = (n?: number) => `₦${Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
@@ -80,6 +80,7 @@ export default function PlanSync({ onApplied }: { onApplied?: () => void }) {
             pv.new.length && `${pv.new.length} new plans at ${markup}% markup`,
             pv.gone.length && `${pv.gone.length} plans switched off`,
             pv.back.length && `${pv.back.length} switched back on`,
+            pv.legacy?.length && `${pv.legacy.length} old-provider plans switched off`,
         ].filter(Boolean).join(", ");
         if (!confirm(`Apply: ${parts}?\n\nCustomers see the new prices straight away.`)) return;
         setApplying(true);
@@ -87,19 +88,19 @@ export default function PlanSync({ onApplied }: { onApplied?: () => void }) {
         setApplying(false);
         if (!r.ok) { setMsg({ ok: false, text: r.message }); return; }
         const s = r.data;
-        setMsg({ ok: true, text: `Done: ${s.updated_cost} costs updated, ${s.added} added, ${s.switched_off} switched off, ${s.switched_back_on} back on.` });
+        setMsg({ ok: true, text: `Done: ${s.updated_cost} costs updated, ${s.added} added, ${s.switched_off + (s.old_provider_switched_off || 0)} switched off, ${s.switched_back_on} back on.` });
         setPv(null);
         onApplied?.();
     };
 
-    const nothing = pv && !pv.changed.length && !pv.new.length && !pv.gone.length && !pv.back.length;
+    const nothing = pv && !pv.changed.length && !pv.new.length && !pv.gone.length && !pv.back.length && !(pv.legacy?.length);
 
     return (
         <section className="bg-white rounded-xl border border-gray-200 p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
                 <div>
                     <h2 className="font-semibold text-gray-900">Refresh data plans from provider</h2>
-                    <p className="text-sm text-gray-500">Checks Bilalsadasub for new plans, price changes and plans they&apos;ve stopped. Nothing changes until you press Apply.</p>
+                    <p className="text-sm text-gray-500">Compares your plans with Legitdataway&apos;s price list saved on the server: new plans, price changes and plans they&apos;ve stopped. Nothing changes until you press Apply.</p>
                 </div>
                 <div className="flex items-end gap-2">
                     <label className="text-xs text-gray-600">
@@ -151,6 +152,8 @@ export default function PlanSync({ onApplied }: { onApplied?: () => void }) {
                                 render={(r) => <span>sells {naira(r.sell)}</span>} />
                             <Section title="Back at provider (will be switched on)" tone="text-gray-800" rows={pv.back}
                                 render={(r) => <span>cost {naira(r.new_cost)}</span>} />
+                            <Section title="Old provider's plans (will be switched off)" tone="text-gray-500" rows={pv.legacy || []}
+                                render={(r) => <span>sells {naira(r.sell)}</span>} />
                             <button onClick={apply} disabled={applying || !pv.looks_safe}
                                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-lg text-sm font-semibold disabled:opacity-50">
                                 {applying ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Apply changes
