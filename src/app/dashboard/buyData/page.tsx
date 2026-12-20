@@ -199,7 +199,7 @@ export default function BuyDataPage() {
 
       // Format plan ID for backend
       // Frontend: "mtn-sme-1gb" -> Backend expects plan="sme-1gb" (it prepends network)
-      const planCode = selectedPlan?.id.replace(`${network}-`, "") || "";
+      const planCode = selectedPlan?.id || "";   // send the full plan ID
 
       const payload = {
         network: network,

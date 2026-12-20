@@ -266,6 +266,8 @@ export default function CableSubscriptionPage() {
           cable_name: provider,
           smart_card_number: smartCardNumber,
           package: selectedPackage?.id || "",
+          plan: selectedPackage?.id || "",
+          iuc: smartCardNumber,
           amount: calculateTotalAmount(),
           phone: customerPhone,
           transaction_pin: pin
