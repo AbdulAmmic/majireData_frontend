@@ -1,7 +1,8 @@
 "use client";
 
 import { API_BASE_URL } from "@/config";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { ProviderKey } from "@/components/providerToggle";
 import { RefreshCw, Loader2, AlertTriangle, ArrowRight, Check } from "lucide-react";
 
 type Row = {
@@ -9,7 +10,7 @@ type Row = {
     cost?: number; sell?: number; new_cost?: number; new_sell?: number; markup?: string; loss_now?: boolean;
 };
 type Preview = {
-    provider_plans: number; active_now: number; skipped_networks: Record<string, number>;
+    provider_label?: string; provider_plans: number; active_now: number; skipped_networks: Record<string, number>;
     changed: Row[]; new: Row[]; gone: Row[]; back: Row[]; legacy: Row[]; selling_below_cost: number; looks_safe: boolean;
 };
 
@@ -58,16 +59,27 @@ function Section({ title, tone, rows, render, empty }: {
 }
 
 // Admin: compare data plans with the provider and apply the changes.
-export default function PlanSync({ onApplied }: { onApplied?: () => void }) {
+const PROVIDERS: { key: ProviderKey; label: string }[] = [
+    { key: "LEGITDATAWAY", label: "Legitdataway" },
+    { key: "ULAKTECH", label: "Ulaktech" },
+];
+
+export default function PlanSync({ onApplied, defaultProvider }: { onApplied?: () => void; defaultProvider?: ProviderKey }) {
+    const [provider, setProvider] = useState<ProviderKey>(defaultProvider || "LEGITDATAWAY");
     const [markup, setMarkup] = useState("5");
     const [loading, setLoading] = useState(false);
     const [applying, setApplying] = useState(false);
     const [pv, setPv] = useState<Preview | null>(null);
     const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+    const providerLabel = PROVIDERS.find((p) => p.key === provider)?.label || provider;
+
+    useEffect(() => { if (defaultProvider) setProvider(defaultProvider); }, [defaultProvider]);
+
+    const pick = (key: ProviderKey) => { setProvider(key); setPv(null); setMsg(null); };
 
     const check = async () => {
         setLoading(true); setMsg(null); setPv(null);
-        const r = await call(`plans/sync/preview?markup=${encodeURIComponent(markup || "5")}`);
+        const r = await call(`plans/sync/preview?markup=${encodeURIComponent(markup || "5")}&provider=${provider}`);
         setLoading(false);
         if (!r.ok) { setMsg({ ok: false, text: r.message }); return; }
         setPv(r.data);
@@ -82,13 +94,13 @@ export default function PlanSync({ onApplied }: { onApplied?: () => void }) {
             pv.back.length && `${pv.back.length} switched back on`,
             pv.legacy?.length && `${pv.legacy.length} old-provider plans switched off`,
         ].filter(Boolean).join(", ");
-        if (!confirm(`Apply: ${parts}?\n\nCustomers see the new prices straight away.`)) return;
+        if (!confirm(`Apply to ${providerLabel}: ${parts}?\n\nIf ${providerLabel} is the provider in use, customers see the new prices straight away.`)) return;
         setApplying(true);
-        const r = await call("plans/sync/apply", "POST", { markup: Number(markup || 5) });
+        const r = await call("plans/sync/apply", "POST", { markup: Number(markup || 5), provider });
         setApplying(false);
         if (!r.ok) { setMsg({ ok: false, text: r.message }); return; }
         const s = r.data;
-        setMsg({ ok: true, text: `Done: ${s.updated_cost} costs updated, ${s.added} added, ${s.switched_off + (s.old_provider_switched_off || 0)} switched off, ${s.switched_back_on} back on.` });
+        setMsg({ ok: true, text: `Done: ${s.updated_cost} costs updated, ${s.added} added, ${s.switched_off + (s.old_provider_switched_off || 0)} switched off, ${s.switched_back_on} back on${s.cable_added ? `, ${s.cable_added} cable plans added` : ""}.` });
         setPv(null);
         onApplied?.();
     };
@@ -100,9 +112,20 @@ export default function PlanSync({ onApplied }: { onApplied?: () => void }) {
             <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
                 <div>
                     <h2 className="font-semibold text-gray-900">Refresh data plans from provider</h2>
-                    <p className="text-sm text-gray-500">Compares your plans with Legitdataway&apos;s price list saved on the server: new plans, price changes and plans they&apos;ve stopped. Nothing changes until you press Apply.</p>
+                    <p className="text-sm text-gray-500">Compares your plans with the provider&apos;s price list saved on the server: new plans, price changes and plans they&apos;ve stopped. Nothing changes until you press Apply.</p>
                 </div>
-                <div className="flex items-end gap-2">
+                <div className="flex flex-wrap items-end gap-2">
+                    <label className="text-xs text-gray-600">
+                        Provider
+                        <span className="flex mt-1 rounded-lg border border-gray-200 p-0.5 bg-gray-50">
+                            {PROVIDERS.map((p) => (
+                                <button key={p.key} type="button" onClick={() => pick(p.key)} disabled={loading || applying}
+                                    className={`px-3 py-1.5 rounded-md text-sm font-medium ${provider === p.key ? "bg-white shadow-sm text-gray-900" : "text-gray-500"}`}>
+                                    {p.label}
+                                </button>
+                            ))}
+                        </span>
+                    </label>
                     <label className="text-xs text-gray-600">
                         Markup for new plans
                         <span className="relative block mt-1">
@@ -123,7 +146,7 @@ export default function PlanSync({ onApplied }: { onApplied?: () => void }) {
             {pv && (
                 <div className="space-y-3">
                     <p className="text-sm text-gray-600">
-                        Provider lists <b>{pv.provider_plans}</b> plans; you have <b>{pv.active_now}</b> live.
+                        {pv.provider_label || providerLabel} lists <b>{pv.provider_plans}</b> plans; you have <b>{pv.active_now}</b> live.
                         {Object.keys(pv.skipped_networks).length > 0 && (
                             <> Not imported (network not offered in the app): {Object.entries(pv.skipped_networks).map(([n, c]) => `${n} (${c})`).join(", ")}.</>
                         )}

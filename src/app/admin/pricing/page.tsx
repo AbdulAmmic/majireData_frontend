@@ -4,10 +4,13 @@ import { API_BASE_URL } from "@/config";
 import { useEffect, useState } from "react";
 import { Plus, Edit, Trash2, X, Check } from "lucide-react";
 import PlanSync from "@/components/planSync";
+import ProviderToggle, { type ProviderKey } from "@/components/providerToggle";
 
 export default function AdminPricingPage() {
     const [prices, setPrices] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [activeProvider, setActiveProvider] = useState<ProviderKey | undefined>();
+    const [providerKey, setProviderKey] = useState(0);   // reloads the provider card's plan counts after a refresh
     const [showModal, setShowModal] = useState(false);
     const [editingItem, setEditingItem] = useState<any>(null);
 
@@ -152,7 +155,9 @@ export default function AdminPricingPage() {
                 </button>
             </div>
 
-            <PlanSync onApplied={fetchPrices} />
+            <ProviderToggle key={providerKey} onChange={setActiveProvider} />
+
+            <PlanSync onApplied={() => { fetchPrices(); setProviderKey((k) => k + 1); }} defaultProvider={activeProvider} />
 
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
                 <div className="overflow-x-auto">
