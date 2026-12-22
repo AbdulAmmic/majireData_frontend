@@ -108,35 +108,35 @@ export default function PlanSync({ onApplied, defaultProvider }: { onApplied?: (
     const nothing = pv && !pv.changed.length && !pv.new.length && !pv.gone.length && !pv.back.length && !(pv.legacy?.length);
 
     return (
-        <section className="bg-white rounded-xl border border-gray-200 p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
-                <div>
-                    <h2 className="font-semibold text-gray-900">Refresh data plans from provider</h2>
-                    <p className="text-sm text-gray-500">Compares your plans with the provider&apos;s price list saved on the server: new plans, price changes and plans they&apos;ve stopped. Nothing changes until you press Apply.</p>
+        <section className="bg-white rounded-xl border border-gray-200 px-4 py-3 space-y-3">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-9 h-9 rounded-lg bg-gray-100 text-gray-600 flex items-center justify-center flex-shrink-0">
+                        <RefreshCw className="w-4 h-4" />
+                    </span>
+                    <div className="min-w-0">
+                        <p className="text-sm font-semibold text-gray-900">Refresh plans from provider</p>
+                        <p className="text-xs text-gray-500">Shows new plans, price changes and stopped plans. Nothing changes until you Apply.</p>
+                    </div>
                 </div>
-                <div className="flex flex-wrap items-end gap-2">
-                    <label className="text-xs text-gray-600">
-                        Provider
-                        <span className="flex mt-1 rounded-lg border border-gray-200 p-0.5 bg-gray-50">
-                            {PROVIDERS.map((p) => (
-                                <button key={p.key} type="button" onClick={() => pick(p.key)} disabled={loading || applying}
-                                    className={`px-3 py-1.5 rounded-md text-sm font-medium ${provider === p.key ? "bg-white shadow-sm text-gray-900" : "text-gray-500"}`}>
-                                    {p.label}
-                                </button>
-                            ))}
-                        </span>
-                    </label>
-                    <label className="text-xs text-gray-600">
-                        Markup for new plans
-                        <span className="relative block mt-1">
-                            <input type="number" inputMode="decimal" value={markup} onChange={(e) => setMarkup(e.target.value)}
-                                className="w-24 pl-3 pr-7 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
-                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">%</span>
-                        </span>
+                <div className="flex flex-wrap items-center gap-2">
+                    <span role="radiogroup" aria-label="Provider to refresh" className="flex rounded-lg bg-gray-100 p-1 gap-1">
+                        {PROVIDERS.map((p) => (
+                            <button key={p.key} type="button" role="radio" aria-checked={provider === p.key} onClick={() => pick(p.key)} disabled={loading || applying}
+                                className={`px-3 py-1.5 rounded-md text-sm ${provider === p.key ? "bg-white shadow-sm text-gray-900 font-semibold" : "text-gray-500 hover:text-gray-800"}`}>
+                                {p.label}
+                            </button>
+                        ))}
+                    </span>
+                    <label className="relative" title="Markup for new plans">
+                        <span className="sr-only">Markup for new plans</span>
+                        <input type="number" inputMode="decimal" value={markup} onChange={(e) => setMarkup(e.target.value)}
+                            className="w-28 pl-3 pr-14 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 pointer-events-none">% new</span>
                     </label>
                     <button onClick={check} disabled={loading || applying}
-                        className="inline-flex items-center gap-2 bg-gray-900 hover:bg-gray-800 text-white px-4 py-2 rounded-lg text-sm font-semibold disabled:opacity-50">
-                        {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />} Check provider
+                        className="inline-flex items-center gap-2 bg-gray-900 hover:bg-gray-800 text-white px-3.5 py-2 rounded-lg text-sm font-semibold disabled:opacity-50">
+                        {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />} Check
                     </button>
                 </div>
             </div>

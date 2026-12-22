@@ -1,16 +1,30 @@
 "use client";
 
 import { API_BASE_URL } from "@/config";
-import { useEffect, useState } from "react";
-import { Plus, Edit, Trash2, X, Check } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Plus, Edit, Trash2, X, Search } from "lucide-react";
 import PlanSync from "@/components/planSync";
 import ProviderToggle, { type ProviderKey } from "@/components/providerToggle";
+
+const PROVIDER_TAGS: Record<string, { label: string; cls: string }> = {
+    "lgt-": { label: "Legitdataway", cls: "bg-violet-50 text-violet-700" },
+    "ulk-": { label: "Ulaktech", cls: "bg-amber-50 text-amber-700" },
+};
+const providerTag = (id: string) => PROVIDER_TAGS[String(id).slice(0, 4)];
+const providerKeyOf = (id: string) => (String(id).startsWith("lgt-") ? "LEGITDATAWAY" : String(id).startsWith("ulk-") ? "ULAKTECH" : "SHARED");
+const PAGE = 50;
+const naira = (n: any) => `₦${Number(n || 0).toLocaleString("en-NG", { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
 export default function AdminPricingPage() {
     const [prices, setPrices] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [activeProvider, setActiveProvider] = useState<ProviderKey | undefined>();
     const [providerKey, setProviderKey] = useState(0);   // reloads the provider card's plan counts after a refresh
+    const [q, setQ] = useState("");
+    const [provFilter, setProvFilter] = useState<"ALL" | ProviderKey | "SHARED">("ALL");
+    const [svcFilter, setSvcFilter] = useState("ALL");
+    const [onlyActive, setOnlyActive] = useState(true);
+    const [shown, setShown] = useState(PAGE);
     const [showModal, setShowModal] = useState(false);
     const [editingItem, setEditingItem] = useState<any>(null);
 
@@ -24,8 +38,22 @@ export default function AdminPricingPage() {
         name: "",
         network: "",
         plan_type: "",
-        validity: ""
+        validity: "",
+        provider: "" as string,
     });
+
+    const filtered = useMemo(() => {
+        const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        return prices.filter((p) =>
+            (!onlyActive || p.active) &&
+            (svcFilter === "ALL" || p.service === svcFilter) &&
+            (provFilter === "ALL" || providerKeyOf(p.id) === provFilter) &&
+            words.every((w) => `${p.name || ""} ${p.network || ""} ${p.plan_type || ""} ${p.provider_code} ${p.validity || ""}`.toLowerCase().includes(w)));
+    }, [prices, q, provFilter, svcFilter, onlyActive]);
+
+    useEffect(() => setShown(PAGE), [q, provFilter, svcFilter, onlyActive]);
+    const services = useMemo(() => Array.from(new Set(prices.map((p) => p.service))).sort(), [prices]);
+    const visible = filtered.slice(0, shown);
 
     const needsNetwork = ["DATA", "AIRTIME", "CABLE"].includes(formData.service);
     const needsPlanDetails = formData.service === "DATA";
@@ -117,7 +145,8 @@ export default function AdminPricingPage() {
             name: item.name || "",
             network: item.network || "",
             plan_type: item.plan_type || "",
-            validity: item.validity || ""
+            validity: item.validity || "",
+            provider: providerKeyOf(item.id),
         });
         setShowModal(true);
     };
@@ -134,21 +163,22 @@ export default function AdminPricingPage() {
             name: "",
             network: "",
             plan_type: "",
-            validity: ""
+            validity: "",
+            provider: activeProvider || "LEGITDATAWAY",
         });
         setShowModal(true);
     };
 
     return (
-        <div className="space-y-6">
-            <div className="flex justify-between items-center">
+        <div className="space-y-4">
+            <div className="flex justify-between items-center gap-3">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-900">Pricing & Plans</h1>
+                    <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Pricing & Plans</h1>
                     <p className="text-gray-500 text-sm">Manage service prices and markups</p>
                 </div>
                 <button
                     onClick={openCreate}
-                    className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-colors"
+                    className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-2 rounded-lg text-sm font-medium transition-colors flex-shrink-0"
                 >
                     <Plus className="w-4 h-4" />
                     Add Plan
@@ -159,60 +189,131 @@ export default function AdminPricingPage() {
 
             <PlanSync onApplied={() => { fetchPrices(); setProviderKey((k) => k + 1); }} defaultProvider={activeProvider} />
 
-            <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                <div className="overflow-x-auto">
+            <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                <div className="p-3 sm:p-4 border-b border-gray-100 space-y-3">
+                    <div className="flex flex-col sm:flex-row gap-2">
+                        <label className="relative flex-1">
+                            <span className="sr-only">Search plans</span>
+                            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search: mtn 1gb sme, dstv, 37…"
+                                className="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+                        </label>
+                        <select value={svcFilter} onChange={(e) => setSvcFilter(e.target.value)} aria-label="Service"
+                            className="px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white">
+                            <option value="ALL">All services</option>
+                            {services.map((s) => <option key={s} value={s}>{s}</option>)}
+                        </select>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                        {([["ALL", "All"], ["LEGITDATAWAY", "Legitdataway"], ["ULAKTECH", "Ulaktech"], ["SHARED", "Shared"]] as const).map(([k, label]) => (
+                            <button key={k} onClick={() => setProvFilter(k)}
+                                className={`px-3 py-1 rounded-full text-xs font-medium border transition ${provFilter === k
+                                    ? "bg-gray-900 text-white border-gray-900" : "bg-white text-gray-600 border-gray-200 hover:border-gray-400"}`}>
+                                {label}{k === activeProvider ? " · in use" : ""}
+                            </button>
+                        ))}
+                        <label className="ml-auto flex items-center gap-2 text-xs text-gray-600 cursor-pointer select-none">
+                            <input type="checkbox" checked={onlyActive} onChange={(e) => setOnlyActive(e.target.checked)} className="rounded" />
+                            Active only
+                        </label>
+                    </div>
+                    <p className="text-xs text-gray-400">{loading ? "Loading…" : `${filtered.length} of ${prices.length} plans`}</p>
+                </div>
+
+                {/* Phones and narrow screens: cards */}
+                <ul className="xl:hidden divide-y divide-gray-100">
+                    {!loading && filtered.length === 0 && <li className="px-4 py-8 text-center text-sm text-gray-500">No plans match</li>}
+                    {visible.map((item) => {
+                        const tag = providerTag(item.id);
+                        return (
+                            <li key={item.id} className="px-4 py-3 flex items-start gap-3">
+                                <div className="flex-1 min-w-0">
+                                    <p className="text-sm font-medium text-gray-900 truncate">{item.name || item.service}</p>
+                                    <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px]">
+                                        <span className="text-gray-500">{item.service}</span>
+                                        {tag && <span className={`px-1.5 py-0.5 rounded ${tag.cls}`}>{tag.label}</span>}
+                                        {!item.active && <span className="px-1.5 py-0.5 rounded bg-red-50 text-red-600">Off</span>}
+                                        <span className="text-gray-400 font-mono">#{item.provider_code}</span>
+                                    </div>
+                                    <p className="text-xs text-gray-500 mt-1">
+                                        cost {naira(item.provider_cost_naira)} · {item.markup_type === "PERCENT" ? `${item.markup_value}%` : `₦${item.markup_value}`} · <b className="text-gray-900">sells {naira(item.selling_price_naira)}</b>
+                                    </p>
+                                </div>
+                                <div className="flex gap-1">
+                                    <button onClick={() => openEdit(item)} aria-label="Edit" className="p-2 hover:bg-blue-50 text-blue-600 rounded-lg"><Edit className="w-4 h-4" /></button>
+                                    <button onClick={() => handleDelete(item.id)} aria-label="Delete" className="p-2 hover:bg-red-50 text-red-600 rounded-lg"><Trash2 className="w-4 h-4" /></button>
+                                </div>
+                            </li>
+                        );
+                    })}
+                </ul>
+
+                {/* Larger screens: table */}
+                <div className="hidden xl:block overflow-x-auto">
                     <table className="w-full text-left text-sm text-gray-600">
-                        <thead className="bg-gray-50/50 text-gray-900 font-medium">
+                        <thead className="bg-gray-50 text-gray-500 text-xs uppercase tracking-wide">
                             <tr>
-                                <th className="px-6 py-4">Service</th>
-                                <th className="px-6 py-4">Name</th>
-                                <th className="px-6 py-4">Network</th>
-                                <th className="px-6 py-4">Provider Code</th>
-                                <th className="px-6 py-4">Cost (₦)</th>
-                                <th className="px-6 py-4">Markup</th>
-                                <th className="px-6 py-4">Selling Price (₦)</th>
-                                <th className="px-6 py-4">Active</th>
-                                <th className="px-6 py-4 text-right">Actions</th>
+                                <th className="px-4 py-3 font-medium">Plan</th>
+                                <th className="px-4 py-3 font-medium">Provider</th>
+                                <th className="px-4 py-3 font-medium">Code</th>
+                                <th className="px-4 py-3 font-medium text-right">Cost</th>
+                                <th className="px-4 py-3 font-medium text-right">Markup</th>
+                                <th className="px-4 py-3 font-medium text-right whitespace-nowrap">Sells at</th>
+                                <th className="px-4 py-3 font-medium">Status</th>
+                                <th className="px-4 py-3 font-medium text-right"><span className="sr-only">Actions</span></th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
                             {loading ? (
-                                <tr><td colSpan={9} className="px-6 py-8 text-center text-gray-500">Loading...</td></tr>
-                            ) : prices.length === 0 ? (
-                                <tr><td colSpan={9} className="px-6 py-8 text-center text-gray-500">No plans found</td></tr>
+                                <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-500">Loading...</td></tr>
+                            ) : filtered.length === 0 ? (
+                                <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-500">No plans match</td></tr>
                             ) : (
-                                prices.map((item) => (
-                                    <tr key={item.id} className="hover:bg-gray-50/50">
-                                        <td className="px-6 py-4 font-medium">{item.service}</td>
-                                        <td className="px-6 py-4">{item.name || "—"}</td>
-                                        <td className="px-6 py-4 uppercase text-xs">{item.network || "—"}</td>
-                                        <td className="px-6 py-4 font-mono text-xs">{item.provider_code}</td>
-                                        <td className="px-6 py-4">₦{item.provider_cost_naira}</td>
-                                        <td className="px-6 py-4">
-                                            {item.markup_type === "PERCENT" ? `${item.markup_value}%` : `₦${item.markup_value}`}
-                                        </td>
-                                        <td className="px-6 py-4 font-bold text-gray-900">₦{item.selling_price_naira}</td>
-                                        <td className="px-6 py-4">
-                                            {item.active ? (
-                                                <span className="text-green-600 bg-green-50 px-2 py-1 rounded text-xs">Active</span>
-                                            ) : (
-                                                <span className="text-red-600 bg-red-50 px-2 py-1 rounded text-xs">Inactive</span>
-                                            )}
-                                        </td>
-                                        <td className="px-6 py-4 text-right flex justify-end gap-2">
-                                            <button onClick={() => openEdit(item)} className="p-2 hover:bg-blue-50 text-blue-600 rounded-lg">
-                                                <Edit className="w-4 h-4" />
-                                            </button>
-                                            <button onClick={() => handleDelete(item.id)} className="p-2 hover:bg-red-50 text-red-600 rounded-lg">
-                                                <Trash2 className="w-4 h-4" />
-                                            </button>
-                                        </td>
-                                    </tr>
-                                ))
+                                visible.map((item) => {
+                                    const tag = providerTag(item.id);
+                                    return (
+                                        <tr key={item.id} className="hover:bg-gray-50/60">
+                                            <td className="px-4 py-2.5">
+                                                <p className="font-medium text-gray-900 min-w-[160px]">{item.name || "—"}</p>
+                                                <p className="text-xs text-gray-400">{item.service}{item.network ? ` · ${String(item.network).toUpperCase()}` : ""}{item.validity ? ` · ${item.validity}` : ""}</p>
+                                            </td>
+                                            <td className="px-4 py-2.5">
+                                                {tag ? <span className={`px-2 py-0.5 rounded text-xs ${tag.cls}`}>{tag.label}</span> : <span className="text-xs text-gray-400">Shared</span>}
+                                            </td>
+                                            <td className="px-4 py-2.5 font-mono text-xs">{item.provider_code}</td>
+                                            <td className="px-4 py-2.5 text-right tabular-nums">{naira(item.provider_cost_naira)}</td>
+                                            <td className="px-4 py-2.5 text-right tabular-nums">
+                                                {item.markup_type === "PERCENT" ? `${item.markup_value}%` : `₦${item.markup_value}`}
+                                            </td>
+                                            <td className="px-4 py-2.5 text-right font-semibold text-gray-900 tabular-nums whitespace-nowrap">{naira(item.selling_price_naira)}</td>
+                                            <td className="px-4 py-2.5">
+                                                {item.active ? (
+                                                    <span className="text-green-700 bg-green-50 px-2 py-0.5 rounded text-xs">Active</span>
+                                                ) : (
+                                                    <span className="text-red-600 bg-red-50 px-2 py-0.5 rounded text-xs">Off</span>
+                                                )}
+                                            </td>
+                                            <td className="px-4 py-2.5">
+                                                <div className="flex justify-end gap-1">
+                                                    <button onClick={() => openEdit(item)} aria-label="Edit" className="p-2 hover:bg-blue-50 text-blue-600 rounded-lg"><Edit className="w-4 h-4" /></button>
+                                                    <button onClick={() => handleDelete(item.id)} aria-label="Delete" className="p-2 hover:bg-red-50 text-red-600 rounded-lg"><Trash2 className="w-4 h-4" /></button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    );
+                                })
                             )}
                         </tbody>
                     </table>
                 </div>
+
+                {filtered.length > shown && (
+                    <div className="p-3 border-t border-gray-100 text-center">
+                        <button onClick={() => setShown((n) => n + PAGE)} className="text-sm font-medium text-blue-600 hover:text-blue-700">
+                            Show more ({filtered.length - shown} left)
+                        </button>
+                    </div>
+                )}
             </div>
 
             {/* Modal */}
@@ -251,10 +352,25 @@ export default function AdminPricingPage() {
                                         value={formData.provider_code}
                                         onChange={(e) => setFormData({ ...formData, provider_code: e.target.value })}
                                         className="w-full px-4 py-2 border border-gray-300 rounded-lg"
-                                        placeholder="e.g. 1 (Bilal plan ID)"
+                                        placeholder="Provider's plan ID, e.g. 37"
                                     />
                                 </div>
                             </div>
+
+                            {!editingItem && ["DATA", "CABLE"].includes(formData.service) && (
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Provider</label>
+                                    <select
+                                        value={formData.provider}
+                                        onChange={(e) => setFormData({ ...formData, provider: e.target.value })}
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg"
+                                    >
+                                        <option value="LEGITDATAWAY">Legitdataway</option>
+                                        <option value="ULAKTECH">Ulaktech</option>
+                                    </select>
+                                    <p className="text-xs text-gray-500 mt-1">The plan ID above must be this provider&apos;s. Customers see it only while this provider is in use.</p>
+                                </div>
+                            )}
 
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Display Name</label>

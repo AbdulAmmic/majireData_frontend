@@ -2,7 +2,7 @@
 
 import { API_BASE_URL } from "@/config";
 import { useEffect, useState } from "react";
-import { Loader2, Check, AlertTriangle, Server } from "lucide-react";
+import { Loader2, Check, Server } from "lucide-react";
 
 export type ProviderKey = "LEGITDATAWAY" | "ULAKTECH";
 type Provider = { key: ProviderKey; label: string; configured: boolean; active: boolean; plans: { data: number; cable: number } };
@@ -44,6 +44,8 @@ export default function ProviderToggle({ onChange }: { onChange?: (active: Provi
 
     const choose = async (p: Provider) => {
         if (p.active || switching) return;
+        if (!p.configured) { setMsg({ ok: false, text: `${p.label}: API token not added on the server yet.` }); return; }
+        if (!p.plans.data) { setMsg({ ok: false, text: `${p.label} has no plans yet. Refresh its plans below first.` }); return; }
         if (!confirm(`Switch to ${p.label}?\n\nFrom now on customers see ${p.label}'s data and cable plans and every purchase goes to ${p.label}. Make sure your ${p.label} wallet is funded.`)) return;
         setSwitching(p.key); setMsg(null);
         const r = await call("POST", { provider: p.key });
@@ -54,48 +56,42 @@ export default function ProviderToggle({ onChange }: { onChange?: (active: Provi
         setMsg({ ok: true, text: `${r.message}.${exams}` });
     };
 
+    const current = providers.find((p) => p.active);
+
     return (
-        <section className="bg-white rounded-xl border border-gray-200 p-5 space-y-4">
-            <div>
-                <h2 className="font-semibold text-gray-900 flex items-center gap-2"><Server className="w-4 h-4 text-gray-500" /> VTU provider</h2>
-                <p className="text-sm text-gray-500">Where customers&apos; data, airtime, cable, electricity and exam pin purchases go. Switching takes effect straight away.</p>
+        <section className="bg-white rounded-xl border border-gray-200 px-4 py-3">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0">
+                        <Server className="w-4 h-4" />
+                    </span>
+                    <div className="min-w-0">
+                        <p className="text-sm font-semibold text-gray-900">VTU provider</p>
+                        <p className="text-xs text-gray-500 truncate">
+                            {loading ? "Loading…" : current ? `Customers buy from ${current.label}` : "Where purchases go"}
+                        </p>
+                    </div>
+                </div>
+
+                {!loading && providers.length > 0 && (
+                    <div role="radiogroup" aria-label="VTU provider" className="grid grid-cols-2 sm:flex rounded-lg bg-gray-100 p-1 gap-1">
+                        {providers.map((p) => (
+                            <button key={p.key} role="radio" aria-checked={p.active} onClick={() => choose(p)} disabled={!!switching}
+                                className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-sm transition ${p.active
+                                    ? "bg-white shadow-sm text-gray-900 font-semibold"
+                                    : "text-gray-500 hover:text-gray-800"}`}>
+                                {switching === p.key ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                    : p.active ? <Check className="w-3.5 h-3.5 text-blue-600" />
+                                    : <span className={`w-1.5 h-1.5 rounded-full ${p.configured && p.plans.data ? "bg-green-500" : "bg-orange-400"}`} />}
+                                {p.label}
+                                <span className="text-[11px] font-normal text-gray-400">{p.plans.data}</span>
+                            </button>
+                        ))}
+                    </div>
+                )}
             </div>
 
-            {loading ? (
-                <div className="flex items-center gap-2 text-sm text-gray-500"><Loader2 className="w-4 h-4 animate-spin" /> Loading…</div>
-            ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {providers.map((p) => {
-                        const blocked = !p.configured || p.plans.data === 0;
-                        return (
-                            <button key={p.key} onClick={() => choose(p)} disabled={p.active || !!switching}
-                                className={`text-left rounded-xl border-2 p-4 transition ${p.active
-                                    ? "border-blue-600 bg-blue-50"
-                                    : "border-gray-200 hover:border-blue-300 disabled:opacity-60"}`}>
-                                <div className="flex items-center justify-between gap-2">
-                                    <span className="font-semibold text-gray-900">{p.label}</span>
-                                    {p.active ? (
-                                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-white bg-blue-600 rounded-full px-2 py-0.5"><Check className="w-3 h-3" /> In use</span>
-                                    ) : switching === p.key ? (
-                                        <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
-                                    ) : (
-                                        <span className="text-xs font-medium text-blue-600">Switch to this</span>
-                                    )}
-                                </div>
-                                <p className="text-xs text-gray-500 mt-1">{p.plans.data} data plans · {p.plans.cable} cable plans live</p>
-                                {blocked && !p.active && (
-                                    <p className="flex items-start gap-1 text-xs text-orange-700 mt-2">
-                                        <AlertTriangle className="w-3.5 h-3.5 mt-px flex-shrink-0" />
-                                        {!p.configured ? "API token not added on the server yet." : "No plans yet: refresh its plans below first."}
-                                    </p>
-                                )}
-                            </button>
-                        );
-                    })}
-                </div>
-            )}
-
-            {msg && <p className={`text-sm ${msg.ok ? "text-green-700" : "text-red-600"}`}>{msg.text}</p>}
+            {msg && <p className={`text-xs mt-2 ${msg.ok ? "text-green-700" : "text-red-600"}`}>{msg.text}</p>}
         </section>
     );
 }
